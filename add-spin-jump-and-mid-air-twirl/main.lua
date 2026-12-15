@@ -1,7 +1,7 @@
 -- name: NSMBW Stick-Spin Jump & Mid-Air Twirl
--- description: Spin the analog stick on the ground for a Spin Jump, or mid-air for a fall-slowing Twirl! \nCredits:Idea & Concept: Hamza\n Lua Scripting & Mod Design: Gemini
+-- description: Spin the analog stick on the ground for a Spin Jump, or mid-air for a fall-slowing Twirl!\nCredits: Idea & Concept: Hamza\nLua Scripting & Mod Design: Gemini
 
-ACT_NSMBW_SPIN_JUMP = allocate_mario_action(ACT_GROUP_AIRBORNE | ACT_FLAG_AIR | ACT_FLAG_ALLOW_VERTICAL_WIND_ACTION | ACT_FLAG_CONTROL_JUMP_HEIGHT)
+ACT_NSMBW_SPIN_JUMP = allocate_mario_action(ACT_GROUP_AIRBORNE | ACT_FLAG_AIR | ACT_FLAG_ALLOW_VERTICAL_WIND_ACTION)
 ACT_NSMBW_MIDAIR_TWIRL = allocate_mario_action(ACT_GROUP_AIRBORNE | ACT_FLAG_AIR | ACT_FLAG_ALLOW_VERTICAL_WIND_ACTION)
 
 local gCanMidairTwirl = {}
@@ -51,7 +51,6 @@ local function bhv_mist_swirl_loop(obj)
     obj.oPosY = obj.oPosY + 1.5
 
     if obj.oBehParams2ndByte == 1 then
-        -- Slightly softer, longer white mist fade for mid-air twirl
         obj.oOpacity = math.max(0, 210 - (obj.oTimer * 14))
     else
         obj.oOpacity = math.max(0, 180 - (obj.oTimer * 13))
@@ -127,14 +126,14 @@ local function check_stick_spin(m)
     return false
 end
 
+--- Ground Spin Jump Action
 --- @param m MarioState
 local function act_nsmbw_spin_jump(m)
-    set_character_animation(m, CHAR_ANIM_TWIRL)
     m.actionTimer = m.actionTimer + 1
-    m.twirlYaw = m.twirlYaw + 0x2800
+    m.twirlYaw = m.twirlYaw + 0x4200
 
     if m.actionTimer % 2 == 0 then
-        spawn_mist(m, 22, m.actionTimer * 0x2000, "blue")
+        spawn_mist(m, 18, m.actionTimer * 0x2000, "blue")
     end
     if m.actionTimer % 4 == 0 then
         spawn_non_sync_object(
@@ -145,7 +144,11 @@ local function act_nsmbw_spin_jump(m)
         )
     end
 
-    common_air_action_step(m, ACT_DOUBLE_JUMP_LAND, CHAR_ANIM_TWIRL, AIR_STEP_CHECK_LEDGE_GRAB)
+    local stepResult = common_air_action_step(m, ACT_DOUBLE_JUMP_LAND, CHAR_ANIM_TWIRL, AIR_STEP_CHECK_LEDGE_GRAB)
+    if stepResult == AIR_STEP_LANDED then
+        return true
+    end
+
     m.marioObj.header.gfx.angle.y = m.faceAngle.y + m.twirlYaw
 
     if m.vel.y < -15.0 and m.actionTimer > 28 then
@@ -155,11 +158,11 @@ local function act_nsmbw_spin_jump(m)
     return false
 end
 
+--- Mid-Air Twirl Action (Slows Fall)
 --- @param m MarioState
 local function act_nsmbw_midair_twirl(m)
-    set_character_animation(m, CHAR_ANIM_TWIRL)
     m.actionTimer = m.actionTimer + 1
-    m.twirlYaw = m.twirlYaw + 0x3000
+    m.twirlYaw = m.twirlYaw + 0x4800
 
     if m.actionTimer <= 22 then
         if m.vel.y < -6.0 then
@@ -176,7 +179,11 @@ local function act_nsmbw_midair_twirl(m)
         end
     end
 
-    common_air_action_step(m, ACT_FREEFALL_LAND, CHAR_ANIM_TWIRL, AIR_STEP_CHECK_LEDGE_GRAB)
+    local stepResult = common_air_action_step(m, ACT_FREEFALL_LAND, CHAR_ANIM_TWIRL, AIR_STEP_CHECK_LEDGE_GRAB)
+    if stepResult == AIR_STEP_LANDED then
+        return true
+    end
+
     m.marioObj.header.gfx.angle.y = m.faceAngle.y + m.twirlYaw
 
     if m.actionTimer >= 25 then
@@ -186,6 +193,7 @@ local function act_nsmbw_midair_twirl(m)
     return false
 end
 
+--- Main per-frame update hook
 --- @param m MarioState
 local function mario_update(m)
     local idx = m.playerIndex
@@ -200,14 +208,16 @@ local function mario_update(m)
     if idx == 0 and check_stick_spin(m) then
         local actionGroup = (m.action & ACT_GROUP_MASK)
 
+        -- 1. Grounded -> Trigger Spin Jump
         if actionGroup == ACT_GROUP_MOVING or actionGroup == ACT_GROUP_STATIONARY then
-            m.vel.y = 46.0
+            m.vel.y = 52.0
             m.twirlYaw = 0
             spawn_mist(m, 12, 0, "blue")
             play_sound(SOUND_ACTION_TWIRL, m.marioObj.header.gfx.cameraToObject)
             play_character_sound(m, CHAR_SOUND_YAHOO_WAHA_YIPPEE)
             set_mario_action(m, ACT_NSMBW_SPIN_JUMP, 0)
 
+        -- 2. Airborne -> Trigger Mid-Air Fall-Slowing Twirl
         elseif actionGroup == ACT_GROUP_AIRBORNE
             and m.action ~= ACT_NSMBW_SPIN_JUMP
             and m.action ~= ACT_NSMBW_MIDAIR_TWIRL
