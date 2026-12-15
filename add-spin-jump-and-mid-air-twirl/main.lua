@@ -1,5 +1,5 @@
 -- name: NSMBW Stick-Spin Jump & Mid-Air Twirl
--- description: Spin the analog stick on the ground for a Spin Jump, or mid-air for a fall-slowing Twirl! \nIdea & Concept: Hamza\n Lua Scripting & Mod Design: Gemini
+-- description: Spin the analog stick on the ground for a Spin Jump, or mid-air for a fall-slowing Twirl! \nCredits:Idea & Concept: Hamza\n Lua Scripting & Mod Design: Gemini
 
 ACT_NSMBW_SPIN_JUMP = allocate_mario_action(ACT_GROUP_AIRBORNE | ACT_FLAG_AIR | ACT_FLAG_ALLOW_VERTICAL_WIND_ACTION | ACT_FLAG_CONTROL_JUMP_HEIGHT)
 ACT_NSMBW_MIDAIR_TWIRL = allocate_mario_action(ACT_GROUP_AIRBORNE | ACT_FLAG_AIR | ACT_FLAG_ALLOW_VERTICAL_WIND_ACTION)
